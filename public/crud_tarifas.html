@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Control de Tarifas - Central de Telefonía</title>
+    <link rel="stylesheet" href="css/style.css"> 
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 500px;
+            border-top: 5px solid var(--primary-color);
+        }
+        .acciones-gap {
+            display: flex;
+            gap: 8px;
+        }
+        .time-group {
+            display: flex;
+            gap: 15px;
+        }
+        .time-group > div {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <nav class="sidebar" style="background-color: #2c3e35;">
+            <div class="sidebar-header" style="background-color: rgba(255,255,255,0.05);">
+                <h3 style="color: white; margin-bottom: 5px;">Consola Central</h3>
+                <p style="font-size: 12px; margin: 0; opacity: 0.8;">[Rol: Administrador]</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="administrador.html" style="background-color: transparent;">Métricas y Bitácora</a></li>
+                <li><a href="crud_usuarios.html">Gestión de Usuarios</a></li>
+                <li><a href="crud_telefonos.html">Gestión de Teléfonos</a></li>
+                <li><a href="crud_tarifas.html" class="active" style="background-color: var(--primary-color);">Control de Tarifas</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary-color); padding-bottom: 10px; margin-bottom: 25px;">
+                <h2 style="margin: 0;">ESQUEMAS DE COBRO POR HORARIO</h2>
+                <button class="btn" style="width: auto; padding: 8px 15px;" onclick="abrirModalNuevo()">+ Crear Nueva Tarifa</button>
+            </div>
+
+            <div class="card-form" style="max-width: 100%; width: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead>
+                        <tr style="background-color: var(--primary-color); color: white;">
+                            <th style="padding: 10px; text-align: left;">ID</th>
+                            <th style="padding: 10px; text-align: left;">Día Aplicable</th>
+                            <th style="padding: 10px; text-align: left;">Horario de Cobertura</th>
+                            <th style="padding: 10px; text-align: left;">Costo (MXN)</th>
+                            <th style="padding: 10px; text-align: left;">Acciones Operativas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTarifasBody">
+                        <tr><td colspan="5" style="text-align: center; padding: 15px;">Sincronizando catálogo con el motor de base de datos...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div id="modalTarifa" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitulo" style="margin-bottom: 15px;">Configuración de Cobro</h3>
+            <form id="formTarifa">
+                <input type="hidden" id="tar_id">
+                
+                <div class="form-group">
+                    <label for="tar_dia">Día de la Semana:</label>
+                    <select id="tar_dia" class="form-control" required>
+                        <option value="Lunes">Lunes</option>
+                        <option value="Martes">Martes</option>
+                        <option value="Miercoles">Miércoles</option>
+                        <option value="Jueves">Jueves</option>
+                        <option value="Viernes">Viernes</option>
+                        <option value="Sabado">Sábado</option>
+                        <option value="Domingo">Domingo</option>
+                        <option value="Todos los dias">Todos los días</option>
+                    </select>
+                </div>
+                
+                <div class="time-group">
+                    <div class="form-group">
+                        <label for="tar_inicio">Hora de Inicio:</label>
+                        <input type="time" id="tar_inicio" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="tar_fin">Hora de Fin:</label>
+                        <input type="time" id="tar_fin" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="tar_costo">Costo por Mensaje (MXN):</label>
+                    <input type="number" id="tar_costo" class="form-control" step="0.01" min="0" required>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn">Guardar Modificaciones</button>
+                    <button type="button" class="btn btn-danger" onclick="cerrarModal()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        async function consultarTarifas() {
+            const tbody = document.getElementById('tablaTarifasBody');
+            try {
+                const response = await fetch('/api/admin/tarifas');
+                const resData = await response.json();
+                
+                if (response.ok && resData.success) {
+                    tbody.innerHTML = '';
+                    if (resData.data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 15px;">No existen tarifas configuradas en el sistema.</td></tr>';
+                        return;
+                    }
+                    resData.data.forEach(tar => {
+                        if (tar.hora_inicio.includes('T')) tar.hora_inicio = tar.hora_inicio.substring(11, 16);
+                        if (tar.hora_fin.includes('T')) tar.hora_fin = tar.hora_fin.substring(11, 16);
+
+                        const tarSeguro = JSON.stringify(tar).replace(/"/g, '&quot;');
+                        
+                        tbody.innerHTML += `
+                            <tr style="border-bottom: 1px solid #eee; background-color: #fafafa;">
+                                <td style="padding: 10px; font-weight: bold; color: var(--primary-color);">${tar.id_tarifa}</td>
+                                <td style="padding: 10px;">${tar.dia_semana}</td>
+                                <td style="padding: 10px;">De ${tar.hora_inicio} a ${tar.hora_fin}</td>
+                                <td style="padding: 10px; font-family: monospace; font-size: 14px;">$${tar.costo_por_mensaje.toFixed(2)}</td>
+                                <td style="padding: 10px;" class="acciones-gap">
+                                    <button class="btn" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="abrirModalEditar(${tarSeguro})">Editar</button>
+                                    <button class="btn btn-danger" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="eliminarTarifa(${tar.id_tarifa})">Eliminar</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 15px; color: #d9534f;">Error de sincronización con la central.</td></tr>';
+            }
+        }
+
+        function abrirModalNuevo() {
+            document.getElementById('formTarifa').reset();
+            document.getElementById('tar_id').value = '';
+            document.getElementById('modalTitulo').innerText = 'Establecer Nueva Tarifa Horaria';
+            document.getElementById('modalTarifa').style.display = 'flex';
+        }
+
+        function abrirModalEditar(tar) {
+            document.getElementById('tar_id').value = tar.id_tarifa;
+            document.getElementById('tar_dia').value = tar.dia_semana;
+            document.getElementById('tar_inicio').value = tar.hora_inicio;
+            document.getElementById('tar_fin').value = tar.hora_fin;
+            document.getElementById('tar_costo').value = tar.costo_por_mensaje;
+            document.getElementById('modalTitulo').innerText = `Ajuste de Rango (Tarifa ID: ${tar.id_tarifa})`;
+            document.getElementById('modalTarifa').style.display = 'flex';
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalTarifa').style.display = 'none';
+        }
+
+        document.getElementById('formTarifa').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('tar_id').value;
+            const payload = {
+                dia_semana: document.getElementById('tar_dia').value,
+                hora_inicio: document.getElementById('tar_inicio').value,
+                hora_fin: document.getElementById('tar_fin').value,
+                costo_por_mensaje: document.getElementById('tar_costo').value
+            };
+
+            let url = '/api/admin/tarifas';
+            let metodo = 'POST';
+
+            if (id) {
+                url = `/api/admin/tarifas/${id}`;
+                metodo = 'PUT';
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: metodo,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    alert('Catálogo de costos actualizado exitosamente.');
+                    cerrarModal();
+                    consultarTarifas();
+                } else {
+                    alert('Rechazo del servidor: ' + data.message);
+                }
+            } catch (error) {
+                alert('Falla crítica al enviar la nueva estructura de costos.');
+            }
+        });
+
+        async function eliminarTarifa(id) {
+            if (confirm(`¿Confirma la eliminación total de la tarifa ${id}?`)) {
+                try {
+                    const response = await fetch(`/api/admin/tarifas/${id}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (response.ok && data.success) {
+                        alert('Clasificación removida de la red.');
+                        consultarTarifas();
+                    } else {
+                        alert('Imposible ejecutar la limpieza: ' + data.message);
+                    }
+                } catch (error) {
+                    alert('Error estructural al procesar la solicitud de borrado.');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', consultarTarifas);
+    </script>
+</body>
+</html>

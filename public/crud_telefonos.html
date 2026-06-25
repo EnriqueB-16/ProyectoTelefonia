@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Teléfonos - Central de Telefonía</title>
+    <link rel="stylesheet" href="css/style.css"> 
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 450px;
+            border-top: 5px solid var(--primary-color);
+        }
+        .acciones-gap {
+            display: flex;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <nav class="sidebar" style="background-color: #2c3e35;">
+            <div class="sidebar-header" style="background-color: rgba(255,255,255,0.05);">
+                <h3 style="color: white; margin-bottom: 5px;">Consola Central</h3>
+                <p style="font-size: 12px; margin: 0; opacity: 0.8;">[Rol: Administrador]</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="administrador.html" style="background-color: transparent;">Métricas y Bitácora</a></li>
+                <li><a href="crud_usuarios.html">Gestión de Usuarios</a></li>
+                <li><a href="crud_telefonos.html" class="active" style="background-color: var(--primary-color);">Gestión de Teléfonos</a></li>
+                <li><a href="crud_tarifas.html">Control de Tarifas</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary-color); padding-bottom: 10px; margin-bottom: 25px;">
+                <h2 style="margin: 0;">CONTROL DE LÍNEAS EN LA RED</h2>
+                <button class="btn" style="width: auto; padding: 8px 15px;" onclick="abrirModalNuevo()">+ Dar de Alta Terminal</button>
+            </div>
+
+           <div class="card-form" style="max-width: 100%; width: auto;">
+                
+                <div style="display: flex; gap: 15px; margin-bottom: 20px; align-items: center; border-bottom: 1px dashed #ccc; padding-bottom: 15px;">
+                    <label for="filtroUsuarioMain" style="font-weight: bold; color: var(--primary-color); white-space: nowrap;">Filtrar Topología por Titular:</label>
+                    <select id="filtroUsuarioMain" class="form-control" style="width: 100%; max-width: 400px;" onchange="consultarTelefonos()">
+                        <option value="Todos">Mostrar todas las terminales activas e inactivas de la red</option>
+                    </select>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead>
+                        <tr style="background-color: var(--primary-color); color: white;">
+                            <th style="padding: 10px; text-align: left;">Línea Asignada</th>
+                            <th style="padding: 10px; text-align: left;">Titular del Servicio</th>
+                            <th style="padding: 10px; text-align: left;">Saldo Actual</th>
+                            <th style="padding: 10px; text-align: left;">Estado Lógico</th>
+                            <th style="padding: 10px; text-align: left;">Ruta de Desvío</th>
+                            <th style="padding: 10px; text-align: left;">Ajustes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTelefonosBody">
+                        <tr><td colspan="6" style="text-align: center; padding: 15px;">Extrayendo topología de la base de datos...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div id="modalTelefono" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitulo" style="margin-bottom: 15px;">Configuración de Terminal</h3>
+            <form id="formTelefono">
+                <input type="hidden" id="modo_edicion" value="false">
+                
+                <div class="form-group">
+                    <label for="tel_id_input">Identificador de Línea (10 a 15 dígitos):</label>
+                    <input type="text" id="tel_id_input" class="form-control" required maxlength="15">
+                </div>
+                
+                <div class="form-group" id="grupo_usuario">
+                    <label for="tel_usuario">Vincular a Titular (Propietario):</label>
+                    <select id="tel_usuario" class="form-control" required>
+                        <option value="">Cargando catálogo de usuarios...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="tel_saldo">Fondos Disponibles (MXN):</label>
+                    <input type="number" id="tel_saldo" class="form-control" step="0.01" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label for="tel_estado">Estado de Conexión:</label>
+                    <select id="tel_estado" class="form-control" required>
+                        <option value="1">Línea Activa (Habilitada)</option>
+                        <option value="0">Línea Suspendida (Bloqueada)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tel_desvio">Número de Desvío Cíclico:</label>
+                    <input type="text" id="tel_desvio" class="form-control" maxlength="15" placeholder="Dejar en blanco si no aplica">
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn">Aplicar Parámetros</button>
+                    <button type="button" class="btn btn-danger" onclick="cerrarModal()">Descartar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Función para cargar los usuarios en el menú desplegable al abrir el modal
+        async function cargarUsuariosSelect(idSeleccionado = null) {
+            const select = document.getElementById('tel_usuario');
+            select.innerHTML = '<option value="">Cargando titulares...</option>';
+            try {
+                const res = await fetch('/api/admin/usuarios');
+                const data = await res.json();
+                if(data.success) {
+                    select.innerHTML = '<option value="" disabled selected>Seleccione un titular de la red</option>';
+                    data.data.forEach(usr => {
+                        const opt = document.createElement('option');
+                        opt.value = usr.id_persona;
+                        opt.textContent = `ID: ${usr.id_persona} - ${usr.nombre} ${usr.apellidos}`;
+                        if (idSeleccionado == usr.id_persona) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                }
+            } catch (e) {
+                select.innerHTML = '<option value="">Error al cargar catálogo de titulares</option>';
+            }
+        }
+
+        async function consultarTelefonos() {
+            const tbody = document.getElementById('tablaTelefonosBody');
+            try {
+                const response = await fetch('/api/admin/telefonos');
+                const resData = await response.json();
+                
+                if (response.ok && resData.success) {
+                    tbody.innerHTML = '';
+                    if (resData.data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px;">No hay terminales operando en la red actualmente.</td></tr>';
+                        return;
+                    }
+                    resData.data.forEach(tel => {
+                        const telSeguro = JSON.stringify(tel).replace(/"/g, '&quot;');
+                        const badgeEstado = tel.estado_conexion ? '<span style="color: #3c763d; font-weight: bold;">🟢 Conectado</span>' : '<span style="color: #a94442; font-weight: bold;">🔴 Suspendido</span>';
+                        const desvioMostrar = tel.id_desvio_destino ? tel.id_desvio_destino : '<span style="color: #999;">Ninguno</span>';
+                        
+                        tbody.innerHTML += `
+                            <tr style="border-bottom: 1px solid #eee; background-color: #fafafa;">
+                                <td style="padding: 10px; font-weight: bold; font-size: 14px; color: var(--primary-color);">${tel.id_telefono}</td>
+                                <td style="padding: 10px;">${tel.titular} <br><small style="color: #777;">ID Persona: ${tel.id_usuario}</small></td>
+                                <td style="padding: 10px;">$${tel.saldo.toFixed(2)}</td>
+                                <td style="padding: 10px;">${badgeEstado}</td>
+                                <td style="padding: 10px;">${desvioMostrar}</td>
+                                <td style="padding: 10px;" class="acciones-gap">
+                                    <button class="btn" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="abrirModalEditar(${telSeguro})">Configurar</button>
+                                    <button class="btn btn-danger" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="eliminarTelefono('${tel.id_telefono}')">Desconectar</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px; color: #d9534f;">Error al solicitar la topología del servidor.</td></tr>';
+            }
+        }
+
+        function abrirModalNuevo() {
+            document.getElementById('formTelefono').reset();
+            document.getElementById('modo_edicion').value = "false";
+            document.getElementById('modalTitulo').innerText = 'Registrar Nueva Línea en la Red';
+            
+            // Habilitar la edición de la línea y visualización del campo titular
+            const inputId = document.getElementById('tel_id_input');
+            inputId.readOnly = false;
+            inputId.style.backgroundColor = '#fff';
+            inputId.style.color = 'var(--text-dark)';
+            
+            document.getElementById('grupo_usuario').style.display = 'block';
+            document.getElementById('tel_usuario').required = true;
+            
+            cargarUsuariosSelect();
+            document.getElementById('modalTelefono').style.display = 'flex';
+        }
+
+        function abrirModalEditar(tel) {
+            document.getElementById('modo_edicion').value = "true";
+            document.getElementById('modalTitulo').innerText = `Ajustes de Red: ${tel.id_telefono}`;
+            
+            // Bloquear identificador y ocultar selección de titular (no se puede transferir de dueño aquí)
+            const inputId = document.getElementById('tel_id_input');
+            inputId.value = tel.id_telefono;
+            inputId.readOnly = true;
+            inputId.style.backgroundColor = '#f5f5f5';
+            inputId.style.color = '#777';
+            
+            document.getElementById('grupo_usuario').style.display = 'none';
+            document.getElementById('tel_usuario').required = false;
+            
+            document.getElementById('tel_saldo').value = tel.saldo;
+            document.getElementById('tel_estado').value = tel.estado_conexion ? "1" : "0";
+            document.getElementById('tel_desvio').value = tel.id_desvio_destino || '';
+            
+            document.getElementById('modalTelefono').style.display = 'flex';
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalTelefono').style.display = 'none';
+        }
+
+        document.getElementById('formTelefono').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const modoEdicion = document.getElementById('modo_edicion').value === "true";
+            const id = document.getElementById('tel_id_input').value;
+            
+            const payload = {
+                saldo: document.getElementById('tel_saldo').value,
+                estado_conexion: document.getElementById('tel_estado').value === "1",
+                id_desvio_destino: document.getElementById('tel_desvio').value.trim()
+            };
+
+            let url = `/api/admin/telefonos/${id}`;
+            let metodo = 'PUT';
+
+            // Si es un alta nueva, inyectamos los campos de llave primaria y foránea
+            if (!modoEdicion) {
+                url = '/api/admin/telefonos';
+                metodo = 'POST';
+                payload.id_telefono = id;
+                payload.id_usuario = document.getElementById('tel_usuario').value;
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: metodo,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    alert('Transacción ejecutada correctamente en la central.');
+                    cerrarModal();
+                    consultarTelefonos();
+                } else {
+                    alert('Rechazo del servidor: ' + data.message);
+                }
+            } catch (error) {
+                alert('Fallo de conexión al establecer comunicación con la base de datos.');
+            }
+        });
+        // Función dedicada a poblar el filtro principal al cargar la interfaz
+        async function inicializarFiltroUsuarios() {
+            const selectFiltro = document.getElementById('filtroUsuarioMain');
+            try {
+                const res = await fetch('/api/admin/usuarios');
+                const data = await res.json();
+                if(data.success) {
+                    data.data.forEach(usr => {
+                        const opt = document.createElement('option');
+                        opt.value = usr.id_persona;
+                        opt.textContent = `ID: ${usr.id_persona} - ${usr.nombre} ${usr.apellidos}`;
+                        selectFiltro.appendChild(opt);
+                    });
+                }
+            } catch (e) {
+                console.error("No se pudo cargar el catálogo de titulares para el filtro.");
+            }
+        }
+
+        // Función principal de renderizado adaptada para soportar el filtrado dinámico
+        async function consultarTelefonos() {
+            const tbody = document.getElementById('tablaTelefonosBody');
+            const filtroSeleccionado = document.getElementById('filtroUsuarioMain').value;
+            
+            try {
+                const response = await fetch('/api/admin/telefonos');
+                const resData = await response.json();
+                
+                if (response.ok && resData.success) {
+                    tbody.innerHTML = '';
+                    
+                    // Se aplica el recorte de información si el administrador seleccionó un perfil específico
+                    let datosAProcesar = resData.data;
+                    if (filtroSeleccionado !== 'Todos') {
+                        datosAProcesar = resData.data.filter(tel => tel.id_usuario.toString() === filtroSeleccionado);
+                    }
+
+                    if (datosAProcesar.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px;">No se encontraron terminales asociadas a los parámetros de búsqueda.</td></tr>';
+                        return;
+                    }
+                    
+                    datosAProcesar.forEach(tel => {
+                        const telSeguro = JSON.stringify(tel).replace(/"/g, '&quot;');
+                        const badgeEstado = tel.estado_conexion ? '<span style="color: #3c763d; font-weight: bold;">🟢 Conectado</span>' : '<span style="color: #a94442; font-weight: bold;">🔴 Suspendido</span>';
+                        const desvioMostrar = tel.id_desvio_destino ? tel.id_desvio_destino : '<span style="color: #999;">Ninguno</span>';
+                        
+                        tbody.innerHTML += `
+                            <tr style="border-bottom: 1px solid #eee; background-color: #fafafa;">
+                                <td style="padding: 10px; font-weight: bold; font-size: 14px; color: var(--primary-color);">${tel.id_telefono}</td>
+                                <td style="padding: 10px;">${tel.titular} <br><small style="color: #777;">ID Persona: ${tel.id_usuario}</small></td>
+                                <td style="padding: 10px;">$${tel.saldo.toFixed(2)}</td>
+                                <td style="padding: 10px;">${badgeEstado}</td>
+                                <td style="padding: 10px;">${desvioMostrar}</td>
+                                <td style="padding: 10px;" class="acciones-gap">
+                                    <button class="btn" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="abrirModalEditar(${telSeguro})">Configurar</button>
+                                    <button class="btn btn-danger" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="eliminarTelefono('${tel.id_telefono}')">Desconectar</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px; color: #d9534f;">Error al solicitar la topología del servidor.</td></tr>';
+            }
+        }
+
+        // Modificamos el evento DOMContentLoaded para asegurar que el filtro se llene al encender la página
+        document.addEventListener('DOMContentLoaded', async () => {
+            await inicializarFiltroUsuarios();
+            consultarTelefonos();
+        });
+        
+        async function eliminarTelefono(id) {
+            if (confirm(`¿Está seguro de querer expulsar la línea ${id} de la central? Esta operación cortará inmediatamente el servicio de mensajería para esta terminal.`)) {
+                try {
+                    const response = await fetch(`/api/admin/telefonos/${id}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (response.ok && data.success) {
+                        alert('Terminal desconectada y dada de baja de los registros.');
+                        consultarTelefonos();
+                    } else {
+                        alert('Imposible ejecutar la baja: ' + data.message);
+                    }
+                } catch (error) {
+                    alert('Error en el protocolo de eliminación de terminales.');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', consultarTelefonos);
+    </script>
+</body>
+</html>

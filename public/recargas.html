@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Recargar Saldo</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h3 style="color: white; margin-bottom: 5px;">Mi Terminal</h3>
+                <p id="userDisplay" style="font-size: 12px; margin: 0; opacity: 0.8;">Línea Activa: 5512345678</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="usuario.html">Resumen de Cuenta</a></li>
+                <li><a href="mensajeria.html">Enviar Mensaje</a></li>
+                <li><a href="recargas.html" class="active">Recargar Saldo</a></li>
+                <li><a href="desvios.html">Configurar Desvíos</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content" style="display: flex; flex-direction: column; align-items: center;">
+            
+            <div class="card-form" style="margin-top: 20px; width: 100%; max-width: 450px;">
+                <h2 style="text-align: center; margin-bottom: 5px;">MÓDULO FINANCIERO</h2>
+                <p style="text-align: center; font-size: 13px; border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 25px;">Fondeo de recursos para operaciones de red</p>
+                
+                <h3 style="text-align: center; font-size: 24px; margin-bottom: 20px; color: var(--primary-color);" id="txtSaldoAbono">Consultando saldo...</h3>
+
+                <form id="formRecarga">
+                    <div class="form-group">
+                        <label for="lineaRecarga">Seleccionar Línea a Recargar:</label>
+                        <select class="form-control" id="lineaRecarga" onchange="actualizarSaldoVisible()" required>
+                            <option value="">Rastreando terminales...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="montoRecarga">Monto a abonar (MXN):</label>
+                        <input type="number" class="form-control" id="montoRecarga" min="1" step="0.01" placeholder="Ej. 150.00" required>
+                    </div>
+                    
+                    <button type="submit" class="btn" style="margin-top: 10px;">PROCESAR TRANSACCIÓN BANCARIA</button>
+                </form>
+                
+                <div id="notifRecarga" class="alert-box"></div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const identificadorUsuario = localStorage.getItem('lineaActiva');
+        
+        if (!identificadorUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        // Se inicializa la vista colocando la línea de inicio de sesión en el menú lateral
+        document.getElementById('userDisplay').innerText = `ID Principal: ${identificadorUsuario}`;
+
+        // Función para extraer todas las líneas del titular y poblar el combobox
+        async function inicializarTerminales() {
+            const comboLineas = document.getElementById('lineaRecarga');
+            try {
+                const response = await fetch(`/api/usuario/${identificadorUsuario}/lineas`);
+                const data = await response.json();
+                
+                comboLineas.innerHTML = ''; 
+                
+                if (response.ok && data.success && data.lineas.length > 0) {
+                    data.lineas.forEach(linea => {
+                        const option = document.createElement('option');
+                        option.value = linea;
+                        option.textContent = `Línea Registrada: ${linea}`;
+                        // Si la línea iterada es con la que inició sesión, la seleccionamos por defecto
+                        if (linea === identificadorUsuario) {
+                            option.selected = true;
+                        }
+                        comboLineas.appendChild(option);
+                    });
+                } else {
+                    comboLineas.innerHTML = `<option value="${identificadorUsuario}">${identificadorUsuario}</option>`;
+                }
+                
+                // Una vez cargadas las opciones, se solicita el saldo de la línea que quedó seleccionada
+                actualizarSaldoVisible();
+            } catch (error) {
+                comboLineas.innerHTML = `<option value="${identificadorUsuario}">${identificadorUsuario}</option>`;
+                actualizarSaldoVisible();
+            }
+        }
+
+        // Función para consultar el saldo exclusivamente de la línea elegida en el combobox
+        async function actualizarSaldoVisible() {
+            const lineaSeleccionada = document.getElementById('lineaRecarga').value;
+            const indicadorSaldo = document.getElementById('txtSaldoAbono');
+            
+            indicadorSaldo.innerText = 'Calculando fondos...';
+            
+            try {
+                const response = await fetch(`/api/usuario/${lineaSeleccionada}`);
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    indicadorSaldo.innerText = `Saldo Actual: $${data.telefono.saldo.toFixed(2)} MXN`;
+                } else {
+                    indicadorSaldo.innerText = 'Error de lectura';
+                }
+            } catch (e) { 
+                indicadorSaldo.innerText = 'Sin conexión';
+            }
+        }
+
+        // Al cargar la página, se dispara la extracción de topología
+        document.addEventListener('DOMContentLoaded', inicializarTerminales);
+
+        // Procesamiento del abono dirigido a la línea seleccionada
+        document.getElementById('formRecarga').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const lineaDestino = document.getElementById('lineaRecarga').value;
+            const monto = parseFloat(document.getElementById('montoRecarga').value);
+            const notif = document.getElementById('notifRecarga');
+            
+            try {
+                const response = await fetch('/api/recarga', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: lineaDestino, monto: monto })
+                });
+                const data = await response.json();
+                
+                notif.style.display = 'block';
+                if (response.ok && data.success) {
+                    notif.className = 'alert-box alert-success';
+                    notif.innerHTML = `<strong>Transacción exitosa:</strong> Se han abonado $${monto.toFixed(2)} a la terminal ${lineaDestino}.`;
+                    document.getElementById('txtSaldoAbono').innerText = `Saldo Actual: $${data.nuevoSaldo.toFixed(2)} MXN`;
+                    document.getElementById('montoRecarga').value = ''; // Limpiamos solo el monto, conservando la línea
+                } else {
+                    notif.className = 'alert-box alert-error';
+                    notif.innerHTML = `<strong>Fallo de transacción:</strong> No se pudo procesar el pago.`;
+                }
+            } catch (error) { 
+                notif.style.display = 'block';
+                notif.className = 'alert-box alert-error';
+                notif.innerHTML = `<strong>Error Estructural:</strong> Falla al contactar con la entidad central.`;
+            }
+        });
+    </script>
+</body>
+</html>

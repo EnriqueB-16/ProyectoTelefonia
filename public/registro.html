@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Alta de Afiliados</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <div class="center-wrapper">
+        <div class="card-form wide">
+            <h2 style="text-align: center;">ALTA DE NUEVOS AFILIADOS</h2>
+            <p style="text-align: center; font-size: 13px; border-bottom: 1px solid #ccc; padding-bottom: 15px;">Formulario de Inserción de Datos Personales y Financieros</p>
+            
+            <form id="registroForm" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <h3 style="font-size: 14px; margin-bottom: 10px;">Perfil del Titular</h3>
+                    <div class="form-group">
+                        <label for="nombre">Nombre(s):</label>
+                        <input type="text" id="nombre" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="apellidos">Apellidos:</label>
+                        <input type="text" id="apellidos" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="direccion">Dirección Residencial:</label>
+                        <input type="text" id="direccion" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password_registro">Contraseña de Acceso:</label>
+                        <input type="password" id="password_registro" class="form-control" required>
+                    </div>
+                </div>
+
+               <div>
+                    <h3 style="font-size: 14px; margin-bottom: 10px;">Configuración de Línea(s)</h3>
+                    <div class="form-group">
+                        <label for="id_telefono">Línea Principal (10 dígitos):</label>
+                        <input type="text" id="id_telefono" class="form-control" maxlength="10" required>
+                    </div>
+                    
+                    <div class="form-group" style="background-color: rgba(75, 139, 109, 0.1); padding: 10px; border-radius: 4px; border-left: 3px solid var(--primary-color);">
+                        <label for="id_telefono_2" style="color: var(--primary-color);">Línea Secundaria (Opcional):</label>
+                        <input type="text" id="id_telefono_2" class="form-control" maxlength="10" placeholder="Dejar en blanco si no se requiere">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="datos_bancarios">Información Bancaria:</label>
+                        <input type="text" id="datos_bancarios" class="form-control" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="saldo">Saldo Inicial por Línea (MXN):</label>
+                        <input type="number" id="saldo" class="form-control" step="0.01" min="0" required>
+                    </div>
+                </div>
+
+                <div style="grid-column: span 2; margin-top: 10px;">
+                    <button type="submit" class="btn">REGISTRAR Y ACTIVAR LÍNEA EN LA RED</button>
+                    <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="window.location.href='login.html'">Volver al Inicio</button>
+                </div>
+            </form>
+
+            <div id="feedbackAlert" class="alert-box"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('registroForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const alertBox = document.getElementById('feedbackAlert');
+            
+            const payload = {
+                nombre: document.getElementById('nombre').value,
+                apellidos: document.getElementById('apellidos').value,
+                direccion: document.getElementById('direccion').value,
+                password: document.getElementById('password_registro').value,
+                id_telefono: document.getElementById('id_telefono').value,
+                id_telefono_2: document.getElementById('id_telefono_2').value, // Se captura el segundo número
+                datos_bancarios: document.getElementById('datos_bancarios').value,
+                saldo: document.getElementById('saldo').value,
+                metodo_alta: document.querySelector('input[name="metodo_alta"]:checked').value
+            };
+
+            try {
+                const response = await fetch('/api/registro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                alertBox.style.display = 'block';
+                if (response.ok && data.success) {
+                    alertBox.className = 'alert-box alert-success';
+                    alertBox.innerHTML = `<strong>Éxito:</strong> ${data.message}`;
+                    document.getElementById('registroForm').reset();
+                } else {
+                    alertBox.className = 'alert-box alert-error';
+                    alertBox.innerHTML = `<strong>Error:</strong> ${data.message}`;
+                }
+            } catch (error) {
+                alertBox.style.display = 'block';
+                alertBox.className = 'alert-box alert-error';
+                alertBox.innerHTML = `<strong>Error crítico:</strong> Falla al comunicar con la base de datos.`;
+            }
+        });
+    </script>
+</body>
+</html>

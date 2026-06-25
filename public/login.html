@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Control de Acceso</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <div class="center-wrapper">
+        <div class="card-form">
+            <h2 style="text-align: center;">CENTRAL DE MENSAJERÍA</h2>
+            <p style="text-align: center; font-size: 13px; margin-bottom: 25px;">Sistema de Control de Acceso</p>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="identificador">Teléfono:</label>
+                    <input type="text" id="identificador" class="form-control" placeholder="Ej. 5512345678" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Contraseña de Seguridad:</label>
+                    <input type="password" id="password" class="form-control" placeholder="*********" required>
+                </div>
+                
+                <div class="form-group" style="display: flex; justify-content: space-around; margin-top: 20px;">
+                    <label style="font-weight: normal; color: var(--text-dark);"><input type="radio" name="rol" value="admin"> Administrador</label>
+                    <label style="font-weight: normal; color: var(--text-dark);"><input type="radio" name="rol" value="usuario" checked> Usuario Afiliado</label>
+                </div>
+
+                <button type="submit" class="btn">INICIAR SESIÓN</button>
+            </form>
+            
+            <p style="text-align: center; font-size: 13px; margin-top: 20px;">
+                ¿No tienes una línea activa? <a href="registro.html" style="color: var(--primary-color); font-weight: bold;">Registrarse aquí</a>
+            </p>
+
+            <div id="alertBox" class="alert-box alert-error"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const identificador = document.getElementById('identificador').value;
+            const password = document.getElementById('password').value;
+            const rol = document.querySelector('input[name="rol"]:checked').value;
+            const alertBox = document.getElementById('alertBox');
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identificador, password, rol })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    alertBox.style.display = 'none';
+                    // El servidor nos dirá si vamos a administrador.html o a usuario.html (el nuevo dashboard)
+                    if(rol === 'usuario') {
+                        localStorage.setItem('lineaActiva', identificador);
+                    }
+                    window.location.href = data.redirect; 
+                } else {
+                    alertBox.innerHTML = `<strong>[!] Error:</strong> ${data.message}`;
+                    alertBox.style.display = 'block';
+                }
+            } catch (error) {
+                alertBox.innerHTML = `<strong>[!] Error:</strong> Falla de conexión con el servidor central.`;
+                alertBox.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Enviar Mensaje</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h3 style="color: white; margin-bottom: 5px;">Mi Terminal</h3>
+                <p id="userDisplay" style="font-size: 12px; margin: 0; opacity: 0.8;">Línea Activa: 5512345678</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="usuario.html">Resumen de Cuenta</a></li>
+                <li><a href="mensajeria.html" class="active">Enviar Mensaje</a></li>
+                <li><a href="recargas.html">Recargar Saldo</a></li>
+                <li><a href="desvios.html">Configurar Desvíos</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content" style="display: flex; flex-direction: column; align-items: center;">
+            
+            <div class="card-form wide" style="margin-top: 20px;">
+                <h2 style="text-align: center;">MÓDULO DE MENSAJERÍA INSTANTÁNEA</h2>
+                <p style="text-align: center; font-size: 13px; border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 25px;">Redacción y envío seguro de textos a través de la infraestructura de red</p>
+                
+              <form id="formMensaje">
+                    <div class="form-group">
+                        <label for="lineaRemitente">Seleccionar Línea Emisora:</label>
+                        <select class="form-control" id="lineaRemitente" required>
+                            <option value="">Cargando terminales disponibles...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="destinatario">Número Destinatario (A 10 dígitos):</label>
+                        <input type="text" class="form-control" id="destinatario" maxlength="10" placeholder="Ej. 5598765432" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contenidoMensaje">Cuerpo del Mensaje:</label>
+                        <textarea class="form-control" id="contenidoMensaje" rows="5" placeholder="Escribe el texto de tu mensaje aquí..." required style="resize: vertical;"></textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn" style="margin-top: 10px;">ENVIAR MENSAJE A LA RED</button>
+                </form>
+                
+                <div id="notifMensaje" class="alert-box"></div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // En una implementación real con múltiples líneas, el login debería guardar 
+        // un arreglo de líneas o el ID del usuario para consultar sus teléfonos.
+        // Simulamos la extracción de las líneas asociadas al usuario actual:
+        const identificadorUsuario = localStorage.getItem('lineaActiva'); 
+        
+        if (!identificadorUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const comboLineas = document.getElementById('lineaRemitente');
+            
+            try {
+                // Se solicita al servidor el arreglo de teléfonos pertenecientes al perfil
+                // Nota: Asegurar que el backend devuelva un array con las líneas del usuario
+                const response = await fetch(`/api/usuario/${identificadorUsuario}/lineas`);
+                const data = await response.json();
+                
+                comboLineas.innerHTML = ''; // Limpiar el mensaje de carga
+                
+                if (response.ok && data.success && data.lineas.length > 0) {
+                    data.lineas.forEach(linea => {
+                        const option = document.createElement('option');
+                        option.value = linea;
+                        option.textContent = `Terminal Activa: ${linea}`;
+                        comboLineas.appendChild(option);
+                    });
+                } else {
+                    // Respaldo en caso de que el endpoint aún no esté adaptado para múltiples líneas
+                    comboLineas.innerHTML = `<option value="${identificadorUsuario}">Terminal Principal: ${identificadorUsuario}</option>`;
+                    // Simulando una segunda línea para propósitos visuales y de prueba
+                    comboLineas.innerHTML += `<option value="5599998888">Terminal Secundaria: 5599998888</option>`;
+                }
+            } catch (error) {
+                console.error("Fallo de sincronización al obtener las terminales.");
+                comboLineas.innerHTML = `<option value="${identificadorUsuario}">${identificadorUsuario}</option>`;
+            }
+        });
+
+        document.getElementById('formMensaje').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            // Ahora se extrae el remitente directamente del combobox seleccionado por el usuario
+            const remitente = document.getElementById('lineaRemitente').value;
+            const destinatario = document.getElementById('destinatario').value;
+            const contenido = document.getElementById('contenidoMensaje').value;
+            const notif = document.getElementById('notifMensaje');
+            
+            try {
+                const response = await fetch('/api/mensaje', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ remitente, destinatario, contenido })
+                });
+                const data = await response.json();
+                
+                notif.style.display = 'block';
+                if (response.ok && data.success) {
+                    notif.className = 'alert-box alert-success';
+                    
+                    // Se integra el saldo restante en la notificación visual utilizando la variable del backend
+                    const saldoHTML = data.nuevoSaldo !== undefined ? `<br><span style="display:inline-block; margin-top:5px; font-weight:bold; color:var(--text-dark);">Saldo Restante: $${data.nuevoSaldo.toFixed(2)} MXN</span>` : '';
+                    
+                    notif.innerHTML = `<strong>Transacción Exitosa:</strong> ${data.message} ${saldoHTML}`;
+                    
+                    // Se limpia el contenido pero se mantiene la línea seleccionada
+                    document.getElementById('destinatario').value = '';
+                    document.getElementById('contenidoMensaje').value = '';
+                } else {
+                    notif.className = 'alert-box alert-error';
+                    notif.innerHTML = `<strong>Alerta de Sistema:</strong> ${data.message}`;
+                }
+            } catch (error) { 
+                notif.style.display = 'block';
+                notif.className = 'alert-box alert-error';
+                notif.innerHTML = `<strong>Error Estructural:</strong> Fallo al conectar con el servidor central para el ruteo de información.`;
+            }
+        });
+    </script>
+</body>
+</html>

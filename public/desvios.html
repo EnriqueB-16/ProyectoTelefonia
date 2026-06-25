@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Configurar Desvíos</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h3 style="color: white; margin-bottom: 5px;">Mi Terminal</h3>
+                <p id="userDisplay" style="font-size: 12px; margin: 0; opacity: 0.8;">Línea Activa: 5512345678</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="usuario.html">Resumen de Cuenta</a></li>
+                <li><a href="mensajeria.html">Enviar Mensaje</a></li>
+                <li><a href="recargas.html">Recargar Saldo</a></li>
+                <li><a href="desvios.html" class="active">Configurar Desvíos</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content" style="display: flex; flex-direction: column; align-items: center;">
+            
+            <div class="card-form wide" style="margin-top: 20px;">
+                <h2 style="text-align: center;">SERVICIOS SUPLEMENTARIOS</h2>
+                <p style="text-align: center; font-size: 13px; border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 25px;">Redireccionamiento seguro de la mensajería entrante</p>
+                
+                <form id="formDesvio">
+                    <div class="form-group">
+                        <label for="numeroDesvio">Número de Desvío Destino:</label>
+                        <input type="text" class="form-control" id="numeroDesvio" maxlength="10" placeholder="Ej. 5576543210" required>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button type="submit" class="btn">ACTIVAR DESVÍO</button>
+                        <button type="button" class="btn btn-secondary" id="btnDesactivarDesvio">DESACTIVAR DESVÍO</button>
+                    </div>
+                </form>
+                
+                <p style="font-size: 11px; color: var(--text-dark); margin-top: 20px; text-align: center; opacity: 0.8;">
+                    * El sistema validará automáticamente la trayectoria de red para prevenir bucles o desvíos cíclicos anómalos.
+                </p>
+
+                <div id="notifDesvio" class="alert-box"></div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // Leer el identificador desde el almacenamiento local
+        const lineaActiva = localStorage.getItem('lineaActiva');
+        
+        // Si no hay una sesión activa, expulsar al usuario al login por seguridad
+        if (!lineaActiva) {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('formDesvio').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const desvio = document.getElementById('numeroDesvio').value;
+            const notif = document.getElementById('notifDesvio');
+            
+            try {
+                const response = await fetch('/api/desvio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: lineaActiva, desvio: desvio })
+                });
+                notif.style.display = 'block';
+                if (response.ok) {
+                    notif.className = 'alert-box alert-success';
+                    notif.innerHTML = `<strong>Servicio Activado:</strong> Los mensajes entrantes ahora se redirigirán al número ${desvio}.`;
+                } else {
+                    notif.className = 'alert-box alert-error';
+                    notif.innerHTML = `<strong>Error de Enrutamiento:</strong> No se pudo procesar la solicitud.`;
+                }
+            } catch (error) { 
+                notif.style.display = 'block';
+                notif.className = 'alert-box alert-error';
+                notif.innerHTML = `<strong>Error Estructural:</strong> Falla en la comunicación con la central.`;
+            }
+        });
+
+        document.getElementById('btnDesactivarDesvio').addEventListener('click', async function() {
+            const notif = document.getElementById('notifDesvio');
+            try {
+                const response = await fetch('/api/desvio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: lineaActiva, desvio: null })
+                });
+                notif.style.display = 'block';
+                if (response.ok) {
+                    notif.className = 'alert-box alert-success';
+                    notif.innerHTML = `<strong>Servicio Desactivado:</strong> Tu línea ha retomado su recepción de mensajes normal.`;
+                    document.getElementById('numeroDesvio').value = '';
+                }
+            } catch (error) { 
+                notif.style.display = 'block';
+                notif.className = 'alert-box alert-error';
+                notif.innerHTML = `<strong>Error Estructural:</strong> Falla al restablecer los parámetros de la línea.`;
+            }
+        });
+    </script>
+</body>
+</html>

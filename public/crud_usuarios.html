@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Usuarios - Central de Telefonía</title>
+    <link rel="stylesheet" href="css/style.css">   
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 500px;
+            border-top: 5px solid var(--primary-color);
+        }
+        .acciones-gap {
+            display: flex;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <nav class="sidebar" style="background-color: #2c3e35;">
+            <div class="sidebar-header" style="background-color: rgba(255,255,255,0.05);">
+                <h3 style="color: white; margin-bottom: 5px;">Consola Central</h3>
+                <p style="font-size: 12px; margin: 0; opacity: 0.8;">[Rol: Administrador]</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="administrador.html" style="background-color: transparent;">Métricas y Bitácora</a></li>
+                <li><a href="crud_usuarios.html" class="active" style="background-color: var(--primary-color);">Gestión de Usuarios</a></li>
+                <li><a href="crud_telefonos.html">Gestión de Teléfonos</a></li>
+                <li><a href="crud_tarifas.html">Control de Tarifas</a></li>
+                <li style="margin-top: auto;"><a href="login.html" style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary-color); padding-bottom: 10px; margin-bottom: 25px;">
+                <h2 style="margin: 0;">CATÁLOGO MAESTRO DE USUARIOS (TITULARES)</h2>
+                <button class="btn" style="width: auto; padding: 8px 15px;" onclick="abrirModalNuevo()">+ Registrar Nuevo Usuario</button>
+            </div>
+
+            <div class="card-form" style="max-width: 100%; width: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead>
+                        <tr style="background-color: var(--primary-color); color: white;">
+                            <th style="padding: 10px; text-align: left;">ID Persona</th>
+                            <th style="padding: 10px; text-align: left;">Nombre Completo</th>
+                            <th style="padding: 10px; text-align: left;">Dirección Residencial</th>
+                            <th style="padding: 10px; text-align: left;">Método Alta</th>
+                            <th style="padding: 10px; text-align: left;">Información Bancaria</th>
+                            <th style="padding: 10px; text-align: left;">Acciones Operativas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaUsuariosBody">
+                        <tr><td colspan="6" style="text-align: center; padding: 15px;">Sincronizando registros con el servidor central...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div id="modalUsuario" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitulo" style="margin-bottom: 15px;">Registrar Titular</h3>
+            <form id="formUsuario">
+                <input type="hidden" id="edit_id_persona">
+                
+                <div class="form-group">
+                    <label for="usr_nombre">Nombre(s):</label>
+                    <input type="text" id="usr_nombre" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="usr_apellidos">Apellidos:</label>
+                    <input type="text" id="usr_apellidos" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="usr_direccion">Dirección Residencial:</label>
+                    <input type="text" id="usr_direccion" class="form-control" required>
+                </div>
+                <div id="camposExclusivosAlta">
+                    <div class="form-group">
+                        <label for="usr_banco">Datos Bancarios:</label>
+                        <input type="text" id="usr_banco" class="form-control" placeholder="XXXX-XXXX-XXXX-XXXX">
+                    </div>
+                    <div class="form-group">
+                        <label for="usr_password">Contraseña de Acceso:</label>
+                        <input type="password" id="usr_password" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Método de Alta:</label>
+                        <div style="display: flex; gap: 15px; margin-top: 5px;">
+                            <label style="font-weight: normal;"><input type="radio" name="usr_metodo" value="Electronico" checked> Web</label>
+                            <label style="font-weight: normal;"><input type="radio" name="usr_metodo" value="Presencial"> Presencial</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn">Guardar Información</button>
+                    <button type="button" class="btn btn-danger" onclick="cerrarModal()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Función centralizada para consultar los usuarios al cargar la página
+        async function consultarUsuarios() {
+            const tbody = document.getElementById('tablaUsuariosBody');
+            try {
+                const response = await fetch('/api/admin/usuarios');
+                const resData = await response.json();
+                
+                if (response.ok && resData.success) {
+                    tbody.innerHTML = '';
+                    if (resData.data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px;">No se encuentran usuarios registrados en la red.</td></tr>';
+                        return;
+                    }
+                    resData.data.forEach(usr => {
+                        tbody.innerHTML += `
+                            <tr style="border-bottom: 1px solid #eee; background-color: #fafafa;">
+                                <td style="padding: 10px;">${usr.id_persona.toString().padStart(5, '0')}</td>
+                                <td style="padding: 10px; font-weight: bold;">${usr.nombre} ${usr.apellidos}</td>
+                                <td style="padding: 10px;">${usr.direccion}</td>
+                                <td style="padding: 10px;">${usr.metodo_alta}</td>
+                                <td style="padding: 10px; font-family: monospace;">${usr.datos_bancarios}</td>
+                                <td style="padding: 10px;" class="acciones-gap">
+                                    <button class="btn" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="abrirModalEditar(${JSON.stringify(usr).replace(/"/g, '&quot;')})">Editar</button>
+                                    <button class="btn btn-danger" style="width: auto; padding: 5px 10px; font-size: 11px;" onclick="eliminarUsuario(${usr.id_persona})">Baja</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px; color: #d9534f;">Error de comunicación con el servidor central.</td></tr>';
+            }
+        }
+
+        function abrirModalNuevo() {
+            document.getElementById('formUsuario').reset();
+            document.getElementById('edit_id_persona').value = '';
+            document.getElementById('modalTitulo').innerText = 'Registrar Nuevo Titular';
+            document.getElementById('camposExclusivosAlta').style.display = 'block';
+            document.getElementById('usr_password').required = true;
+            document.getElementById('usr_banco').required = true;
+            document.getElementById('modalUsuario').style.display = 'flex';
+        }
+
+        function abrirModalEditar(usr) {
+            document.getElementById('edit_id_persona').value = usr.id_persona;
+            document.getElementById('usr_nombre').value = usr.nombre;
+            document.getElementById('usr_apellidos').value = usr.apellidos;
+            document.getElementById('usr_direccion').value = usr.direccion;
+            document.getElementById('modalTitulo').innerText = `Modificar Titular ID: ${usr.id_persona}`;
+            document.getElementById('camposExclusivosAlta').style.display = 'none';
+            document.getElementById('usr_password').required = false;
+            document.getElementById('usr_banco').required = false;
+            document.getElementById('modalUsuario').style.display = 'flex';
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalUsuario').style.display = 'none';
+        }
+
+        // Manejo unificado del envío del formulario (Alta / Modificación)
+        document.getElementById('formUsuario').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit_id_persona').value;
+            const payload = {
+                nombre: document.getElementById('usr_nombre').value,
+                apellidos: document.getElementById('usr_apellidos').value,
+                direccion: document.getElementById('usr_direccion').value
+            };
+
+            let url = '/api/admin/usuarios';
+            let metodo = 'POST';
+
+            if (id) {
+                url = `/api/admin/usuarios/${id}`;
+                metodo = 'PUT';
+            } else {
+                payload.contrasena = document.getElementById('usr_password').value;
+                payload.datos_bancarios = document.getElementById('usr_banco').value;
+                payload.metodo_alta = document.querySelector('input[name="usr_metodo"]:checked').value;
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: metodo,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    alert(data.message || 'Transacción procesada correctamente.');
+                    cerrarModal();
+                    consultarUsuarios();
+                } else {
+                    alert('Alerta del sistema: ' + data.message);
+                }
+            } catch (error) {
+                alert('Fallo de red al intentar resguardar la información.');
+            }
+        });
+
+        async function eliminarUsuario(id) {
+            if (confirm(`¿Está completamente seguro de dar de baja al usuario con ID ${id.toString().padStart(5, '0')}? Esta operación modificará de forma permanente la base de datos.`)) {
+                try {
+                    const response = await fetch(`/api/admin/usuarios/${id}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (response.ok && data.success) {
+                        alert('El perfil ha sido retirado del sistema de forma exitosa.');
+                        consultarUsuarios();
+                    } else {
+                        alert('No se puede completar la baja: ' + data.message);
+                    }
+                } catch (error) {
+                    alert('Fallo estructural al conectar con la base de datos para ejecutar la remoción.');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', consultarUsuarios);
+    </script>
+</body>
+</html>

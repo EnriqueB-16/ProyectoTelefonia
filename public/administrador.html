@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESCO - Consola de Administración</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <nav class="sidebar" style="background-color: #2c3e35;">
+        <div class="sidebar-header" style="background-color: rgba(255,255,255,0.05);">
+            <h3 style="color: white; margin-bottom: 5px;">Consola Central</h3>
+            <p style="font-size: 12px; margin: 0; opacity: 0.8;">[Rol: Administrador]</p>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="administrador.html" class="active" style="background-color: var(--primary-color);">Métricas y
+                    Bitácora</a></li>
+
+            <li><a href="crud_usuarios.html">Gestión de Usuarios</a></li>
+            <li><a href="crud_telefonos.html">Gestión de Teléfonos</a></li>
+            <li><a href="crud_tarifas.html">Control de Tarifas</a></li>
+
+            <li style="margin-top: auto;"><a href="login.html"
+                    style="background-color: #d9534f; text-align: center; font-weight: bold;">Cerrar Sesión</a></li>
+        </ul>
+    </nav>
+    
+    <main class="main-content">
+        
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary-color); padding-bottom: 10px; margin-bottom: 25px;">
+            <h2 style="margin: 0;">SUPERVISIÓN DE INFRAESTRUCTURA Y RED</h2>
+            <button id="btnExportar" class="btn" style="width: auto; padding: 8px 15px;">Exportar Historial
+                (CSV)</button>
+        </div>
+        <section style="display: flex; gap: 20px; padding: 20px 0;">
+        <div class="card-form" style="flex: 1; text-align: center; border-left: 5px solid #3c763d;">
+            <h4 style="color: #777; margin: 0;">Total Recaudado</h4>
+            <p id="statRecaudacion" style="font-size: 20px; font-weight: bold; margin: 5px 0;">$0.00</p>
+        </div>
+        <div class="card-form" style="flex: 1; text-align: center; border-left: 5px solid var(--primary-color);">
+            <h4 style="color: #777; margin: 0;">Mensajes Enviados</h4>
+            <p id="statMensajes" style="font-size: 20px; font-weight: bold; margin: 5px 0;">0</p>
+        </div>
+        <div class="card-form" style="flex: 1; text-align: center; border-left: 5px solid #337ab7;">
+            <h4 style="color: #777; margin: 0;">Eventos Totales</h4>
+            <p id="statEventos" style="font-size: 20px; font-weight: bold; margin: 5px 0;">0</p>
+        </div>
+    </section>
+        <!-- Tabla de Historial con Filtros -->
+        <div class="card-form" style="max-width: 100%;">
+            <h3 style="font-size: 16px; border-bottom: 1px solid #ccc; padding-bottom: 10px;">HISTORIAL GENERAL DE USO
+            </h3>
+
+            <!-- Barra de Herramientas de Filtrado -->
+            <div style="display: flex; gap: 15px; margin-top: 15px; align-items: center;">
+                <input type="text" id="inputBusqueda" class="form-control"
+                    placeholder="Buscar por número de teléfono..." style="flex: 1;">
+                <select id="selectFiltro" class="form-control" style="width: auto;">
+                    <option value="Todos">Todos los Eventos</option>
+                    <option value="Envío">Envíos de Mensaje</option>
+                    <option value="Recarga">Recargas de Saldo</option>
+                    <option value="Error">Errores / Bloqueos</option>
+                    <option value="Alta">Altas de Línea</option>
+                    <option value="Desvío">Intentos de Desvío Cíclico</option>
+                    <option value="Conectados">Filtrar Líneas Encendidas</option>
+                    <option value="Desconectados">Filtrar Líneas Apagadas</option>
+                </select>
+                <button id="btnBuscar" class="btn" style="width: auto; padding: 10px 20px;">Aplicar Filtro</button>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px;"
+                id="tablaCompletaLogs">
+                <thead>
+                    <tr style="background-color: var(--primary-color); color: white;">
+                        <th style="padding: 10px; text-align: left; border-radius: 4px 0 0 0;">ID Reg</th>
+                        <th style="padding: 10px; text-align: left;">Línea Tel</th>
+                        <th style="padding: 10px; text-align: left;">Nombre del usuario</th>
+                        <th style="padding: 10px; text-align: left;">Tipo de Evento</th>
+                        <th style="padding: 10px; text-align: left;">Fecha</th>
+                        <th style="padding: 10px; text-align: left;">Hora</th>
+                        <th style="padding: 10px; text-align: left; border-radius: 0 4px 0 0;">Monto/Info</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaLogs">
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 15px;">Cargando registros de auditoría...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <script>
+            // Función centralizada para cargar o filtrar la tabla
+            async function cargarTablaLogs(busqueda = '', filtro = 'Todos') {
+                try {
+                    const url = new URL('/api/admin/logs', window.location.origin);
+                    if (busqueda) url.searchParams.append('busqueda', busqueda);
+                    if (filtro) url.searchParams.append('filtro', filtro);
+
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (response.ok && data.success) {
+                        const tabla = document.getElementById('tablaLogs');
+                        tabla.innerHTML = '';
+
+                        if (data.logs.length === 0) {
+                            tabla.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 15px; color: #777;">No se encontraron registros que coincidan con la búsqueda.</td></tr>';
+                            return;
+                        }
+
+                        data.logs.forEach(log => {
+                            let colorTexto = 'var(--text-dark)';
+                            let infoExtra = `$${log.monto_operacion !== null ? log.monto_operacion.toFixed(2) : '0.00'}`;
+
+                            // Iconos para denotar si la línea que generó el evento está activa o apagada actualmente
+                            let iconoEstado = log.estado_conexion == 1 ? '🟢' : '🔴';
+
+                            if (log.tipo_evento.includes('Error') || log.tipo_evento.includes('Intento')) {
+                                colorTexto = '#d9534f';
+                            } else if (log.tipo_evento.includes('Recarga') || log.tipo_evento.includes('Alta')) {
+                                colorTexto = '#3c763d';
+                                infoExtra = `+$${log.monto_operacion.toFixed(2)}`;
+                            } else if (log.tipo_evento.includes('Envío')) {
+                                infoExtra = `-$${Math.abs(log.monto_operacion).toFixed(2)}`;
+                            }
+
+                            tabla.innerHTML += `
+                            <tr style="border-bottom: 1px solid #eee; background-color: #fafafa;">
+                                <td style="padding: 10px;">${log.id_registro.toString().padStart(6, '0')}</td>
+                                <td style="padding: 10px; font-weight: bold;">${log.id_telefono} <span style="font-size: 10px; margin-left: 5px;" title="Estado de la Línea">${iconoEstado}</span></td>
+                                <td style="padding: 10px;">${log.nombre}</td>
+                                <td style="padding: 10px; color: ${colorTexto}; font-weight: bold;">${log.tipo_evento}</td>
+                                <td style="padding: 10px;">${log.fecha}</td>
+                                <td style="padding: 10px;">${log.hora}</td>
+                                <td style="padding: 10px; font-weight: bold;">${infoExtra}</td>
+                            </tr>
+                        `;
+                        });
+                    }
+                } catch (error) {
+                    console.error("Fallo al filtrar los registros.");
+                }
+            }
+
+            // Carga Automática de Datos Iniciales (KPIs y Tabla completa)
+            document.addEventListener('DOMContentLoaded', async () => {
+                // Cargar los indicadores superiores (KPIs)
+                try {
+                    const responseKPI = await fetch('/api/admin/dashboard');
+                    const dataKPI = await responseKPI.json();
+                    if (responseKPI.ok && dataKPI.success) {
+                        document.getElementById('kpiSms').innerText = `${dataKPI.kpis.sms} SMS`;
+                        document.getElementById('kpiCola').innerText = `${dataKPI.kpis.alertas}`;
+                        document.getElementById('kpiRecaudacion').innerText = `$${dataKPI.kpis.recaudacion.toFixed(2)} MXN`;
+                    }
+                } catch (error) { console.error("Fallo al extraer KPIs."); }
+                // Cargar la tabla por primera vez sin filtros
+                cargarTablaLogs();
+                try {
+                    const responseStats = await fetch('/api/admin/estadisticas');
+                    const dataStats = await responseStats.json();
+                    if (responseStats.ok && dataStats.success) {
+                        document.getElementById('statRecaudacion').innerText = `$${dataStats.stats.total_recaudado.toFixed(2)} MXN`;
+                        document.getElementById('statMensajes').innerText = dataStats.stats.total_mensajes;
+                        document.getElementById('statEventos').innerText = dataStats.stats.total_eventos;
+                    }
+                } catch (error) { console.error("Error al cargar estadísticas."); }
+            });
+
+            // Activar la búsqueda cuando se presiona el botón
+            document.getElementById('btnBuscar').addEventListener('click', () => {
+                const busqueda = document.getElementById('inputBusqueda').value;
+                const filtro = document.getElementById('selectFiltro').value;
+                cargarTablaLogs(busqueda, filtro);
+            });
+
+            // Funcionalidad de Exportación CSV
+            document.getElementById('btnExportar').addEventListener('click', function () {
+                const tabla = document.getElementById('tablaCompletaLogs');
+                let csvTexto = "\uFEFF";
+
+                const filas = Array.from(tabla.querySelectorAll('tr'));
+                filas.forEach(fila => {
+                    const celdas = Array.from(fila.querySelectorAll('th, td'));
+                    const filaMapeada = celdas.map(celda => {
+                        // Limpiamos los emojis de estado para que no ensucien el Excel
+                        let contenido = celda.innerText.replace(/🟢|🔴/g, '').trim().replace(/"/g, '""');
+                        return `"${contenido}"`;
+                    });
+                    csvTexto += filaMapeada.join(",") + "\r\n";
+                });
+
+                const blob = new Blob([csvTexto], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+
+                const enlaceVirtual = document.createElement("a");
+                enlaceVirtual.setAttribute("href", url);
+                enlaceVirtual.setAttribute("download", "Historial_Central_Tesco_Filtrado.csv");
+                document.body.appendChild(enlaceVirtual);
+
+                enlaceVirtual.click();
+                document.body.removeChild(enlaceVirtual);
+                URL.revokeObjectURL(url);
+            });
+        </script>
+</body>
+
+</html>
